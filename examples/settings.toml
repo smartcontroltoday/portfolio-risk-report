@@ -1,0 +1,26 @@
+# Settings of the example report. All tickers are fictional.
+base_currency = "USD"
+benchmark = "BENCH-X"
+timezone = "America/New_York"   # of the exchange; gives the session date of each bar
+confidences = [0.95, 0.99]
+backtest_window = 250           # returns used for each VaR estimate
+
+# A scenario has exactly one kind of input. Shocks are fractions: -0.20 is a fall of 20%.
+[[scenario]]
+name = "Benchmark falls 20%"
+benchmark = -0.20
+
+[[scenario]]
+name = "CRGO-X collapses"
+default = -0.05
+shocks = { "CRGO-X" = -0.60 }
+
+[[scenario]]
+name = "Short squeeze in DLTA-X"
+default = 0.0
+shocks = { "DLTA-X" = 0.50 }
+
+[[scenario]]
+name = "Repeat of the fall in summer 2024"
+from = 2024-07-09
+to = 2024-09-26

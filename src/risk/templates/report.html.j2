@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Portfolio risk report, {{ r.valuation_date }}</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --muted: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --s1: #257de0; --s2: #f47230; --bar: #a9a9a9;
+  --critical: #dc3c3d; --warn: #fbb315; --warn-bg: #fff6df;
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --muted: #9c9c9c;
+    --grid: #303030; --axis: #474747; --s1: #338ced; --s2: #e76624; --bar: #6a6a6a;
+    --warn-bg: #33290f;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 26px; margin: 0; }
+h2 { font-size: 18px; margin: 0 0 8px; }
+h3 { font-size: 15px; margin: 16px 0 4px; }
+p { margin: 4px 0 8px; }
+.muted, caption, small { color: var(--muted); }
+section { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px;
+  padding: 16px; margin-top: 16px; }
+.warning { background: var(--warn-bg); border: 2px solid var(--warn); }
+.warning ul { margin: 0; padding-left: 20px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.tiles div { min-width: 0; }
+.tiles b { display: block; font-size: 23px; font-weight: 600; line-height: 1.3; }
+.tiles span { color: var(--muted); font-size: 13px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+caption { text-align: left; padding-bottom: 4px; font-size: 13px; }
+th, td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--grid); }
+th { font-weight: 600; font-size: 13px; }
+th:first-child, td:first-child, .text { text-align: left; }
+tfoot td { font-weight: 600; }
+.scroll td:first-child { white-space: nowrap; }
+.conventions td, .conventions th { text-align: left; vertical-align: top; }
+.conventions th { white-space: nowrap; }
+svg { display: block; width: 100%; height: auto; }
+svg text { fill: var(--muted); font-size: 12px; }
+.grid { stroke: var(--grid); } .axis { stroke: var(--axis); }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.line.s1 { stroke: var(--s1); } .line.s2 { stroke: var(--s2); }
+.area.s1 { fill: var(--s1); opacity: .12; }
+.bar { stroke: var(--bar); }
+.exception { fill: var(--critical); stroke: var(--surface); stroke-width: 2; }
+.gap { fill: var(--warn); stroke: var(--ink); stroke-width: .5; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--muted); }
+.legend svg { display: inline-block; width: 18px; height: 12px; vertical-align: -1px;
+  margin-right: 5px; }
+code { font-size: 12px; overflow-wrap: anywhere; }
+@media print {
+  @page { margin: 14mm; }
+  body { background: none; font-size: 9pt; }
+  main { max-width: none; padding: 0; }
+  section { break-inside: avoid; border-radius: 0; padding: 8px 12px; margin-top: 10px; }
+  section.long, .conventions { break-inside: auto; }
+  table, tr, svg { break-inside: avoid; }
+  th, td { padding: 3px 6px; }
+  .tiles { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tiles b { font-size: 14pt; }
+  h2, h3 { break-after: avoid; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Portfolio risk report</h1>
+<p class="muted">Valued on {{ r.valuation_date }} in {{ r.currency }}. Price history from
+{{ r.first_date }}. Benchmark {{ r.benchmark }}. Not financial advice.</p>
+</header>
+
+{% if r.missing_warnings %}
+<section class="warning" role="alert" id="missing-prices">
+<h2>&#9888; Warning: prices are missing</h2>
+<ul>
+{% for text in r.missing_warnings %}
+<li>{{ text }}</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+{% if r.other_warnings %}
+<section class="warning" id="notes">
+<h2>&#9888; Limits of this report</h2>
+<ul>
+{% for text in r.other_warnings %}
+<li>{{ text }}</li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+
+<section>
+<h2>Summary</h2>
+<div class="tiles">
+<div><span>Net asset value, {{ r.currency }}</span><b>{{ r.nav | money }}</b>
+<span>cash {{ r.cash | money }}</span></div>
+<div><span>Exposure, gross / net</span><b>{{ (r.gross / r.nav) | percent(0) }} / {{ (r.net / r.nav) | percent(0) }}</b>
+<span>of net asset value</span></div>
+<div><span>Volatility, annualised</span><b>{{ r.volatility | percent(1) }}</b>
+<span>benchmark {{ r.benchmark_volatility | percent(1) }}</span></div>
+<div><span>Largest drawdown</span><b>{{ r.drawdown.depth | percent(1) }}</b>
+<span>{{ r.drawdown.peak }} to {{ r.drawdown.trough }}</span></div>
+<div><span>Beta to {{ r.benchmark }}</span><b>{{ r.beta | number }}</b></div>
+{% for t in r.tail if t.method == "historical" %}
+<div><span>1-day historical VaR, {{ t.confidence | percent(1) }}</span><b>{{ t.var | percent }}</b>
+<span>{{ r.money(t.var) | money }} {{ r.currency }}</span></div>
+{% endfor %}
+<div><span>Effective positions</span><b>{{ r.concentration.effective_positions | number(1) }}</b>
+<span>of {{ r.positions | length }}</span></div>
+</div>
+</section>
+
+<section>
+<h2>Positions and concentration</h2>
+<div class="scroll"><table>
+<thead><tr><th>Symbol</th><th>Quantity</th><th>Price</th><th>Value, {{ r.currency }}</th>
+<th>Share of NAV</th><th>Share of gross</th><th>Volatility</th><th>Beta</th></tr></thead>
+<tbody>
+{% for p in r.positions %}
+<tr><td>{{ p.symbol }}{{ " (short)" if p.quantity < 0 }}</td><td>{{ "{:,f}".format(p.quantity) }}</td>
+<td>{{ p.price }}</td><td>{{ p.value | money }}</td><td>{{ p.weight | percent(1) }}</td>
+<td>{{ p.share_of_gross | percent(1) }}</td><td>{{ p.volatility | percent(1) }}</td>
+<td>{{ p.beta | number }}</td></tr>
+{% endfor %}
+<tr><td>Cash</td><td></td><td></td><td>{{ r.cash | money }}</td>
+<td>{{ (r.cash / r.nav) | percent(1) }}</td><td></td><td></td><td></td></tr>
+</tbody>
+<tfoot><tr><td>Net asset value</td><td></td><td></td><td>{{ r.nav | money }}</td>
+<td>{{ 1 | percent(1) }}</td><td></td><td></td><td></td></tr></tfoot>
+</table></div>
+<p class="muted">Largest position {{ r.concentration.largest | percent(1) }} of gross exposure,
+three largest {{ r.concentration.top_three | percent(1) }}, Herfindahl index
+{{ r.concentration.herfindahl | number(3) }}.</p>
+</section>
+
+<section>
+<h2>Hypothetical history with today's weights</h2>
+<p class="muted">Today's weights applied to every past day. This is not the track record of the account.</p>
+<div class="legend">
+<span><svg viewBox="0 0 18 12"><path class="line s1" d="M1 6h16"/></svg>Portfolio</span>
+<span><svg viewBox="0 0 18 12"><path class="line s2" d="M1 6h16"/></svg>{{ r.benchmark }}</span>
+{% if r.excluded_dates %}
+<span><svg viewBox="0 0 18 12"><path class="gap" d="M9 2l4 7h-8z"/></svg>Excluded date, price missing</span>
+{% endif %}
+</div>
+<h3>Cumulative return</h3>
+{{ growth }}
+<h3>Drawdown</h3>
+{{ drawdown }}
+<p class="muted">Total return {{ r.total_return | percent(1) }}. The largest drawdown,
+{{ r.drawdown.depth | percent }}, ran from {{ r.drawdown.peak }} to {{ r.drawdown.trough }} and
+{{ "was recovered by " ~ r.drawdown.recovered if r.drawdown.recovered else "has not been recovered" }}.</p>
+</section>
+
+<section>
+<h2>Value at risk and expected shortfall</h2>
+<div class="scroll"><table>
+<caption>One trading day. Losses are positive.</caption>
+<thead><tr><th>Method</th><th>Confidence</th><th>VaR</th><th>VaR, {{ r.currency }}</th>
+<th>ES</th><th>ES, {{ r.currency }}</th></tr></thead>
+<tbody>
+{% for t in r.tail %}
+<tr><td>{{ t.method | capitalize }}</td><td>{{ t.confidence | percent(1) }}</td>
+<td>{{ t.var | percent }}</td><td>{{ r.money(t.var) | money }}</td>
+<td>{{ t.es | percent }}</td><td>{{ r.money(t.es) | money }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<p class="muted">Historical VaR: the loss that was exceeded on at most 1 - confidence of the
+days. ES: the average loss on those worst days.</p>
+</section>
+
+<section>
+<h2>Correlation of daily returns</h2>
+<div class="scroll"><table>
+<thead><tr><th></th>{% for s in r.correlation_symbols %}<th>{{ s }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for s in r.correlation_symbols %}
+<tr><td>{{ s }}</td>{% for value in r.correlations[loop.index0] %}{{ correlation_cell(value) }}{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div>
+<p class="muted">Blue is positive, red is negative. Returns of the instrument itself: for a short
+position the effect on the portfolio is the opposite.</p>
+</section>
+
+<section>
+<h2>Stress scenarios</h2>
+{% if r.stress %}
+<div class="scroll"><table>
+<thead><tr><th>Scenario</th><th class="text">Assumption</th><th>P&amp;L, {{ r.currency }}</th><th>Share of NAV</th></tr></thead>
+<tbody>
+{% for s in r.stress %}
+<tr><td>{{ s.name }}</td><td class="text">{{ s.description }}</td><td>{{ s.pnl | money }}</td>
+<td>{{ s.pnl_fraction | percent(1) }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<h3>P&amp;L by position, {{ r.currency }}</h3>
+<div class="scroll"><table>
+<thead><tr><th>Scenario</th>{% for p in r.positions %}<th>{{ p.symbol }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for s in r.stress %}
+<tr><td>{{ s.name }}</td>{% for p in r.positions %}<td>{{ s.pnl_by_symbol[p.symbol] | money }}<br>
+<small>{{ "{:+.1%}".format(s.shocks[p.symbol]) }}</small></td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}
+<p>No scenarios in the settings.</p>
+{% endif %}
+</section>
+
+<section class="long">
+<h2>VaR backtest</h2>
+{% if r.backtests %}
+<div class="scroll"><table>
+<caption>Each VaR uses only the {{ r.backtest_window }} daily returns before the tested day.</caption>
+<thead><tr><th>Method</th><th>Confidence</th><th>Days</th><th>Exceptions</th><th>Expected</th>
+<th>Rate</th><th>Kupiec LR</th><th>p-value</th><th class="text">Result at {{ significance | percent(0) }}</th></tr></thead>
+<tbody>
+{% for b in r.backtests %}
+<tr><td>{{ b.method | capitalize }}</td><td>{{ b.confidence | percent(1) }}</td><td>{{ b.days }}</td>
+<td>{{ b.exceptions | length }}</td><td>{{ b.expected | number(1) }}</td>
+<td>{{ (b.exceptions | length / b.days) | percent }}</td><td>{{ b.test.statistic | number }}</td>
+<td>{{ b.test.p_value | number(4) }}</td><td class="text">{{ verdict(b) }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<p class="muted">The charts show the highest confidence level.</p>
+<div class="legend">
+<span><svg viewBox="0 0 18 12"><path class="bar" d="M5 11V3M9 11V6M13 11V1"/></svg>Daily return</span>
+<span><svg viewBox="0 0 18 12"><path class="line s2" d="M1 6h16"/></svg>VaR limit, drawn as a negative return</span>
+<span><svg viewBox="0 0 18 12"><circle class="exception" cx="9" cy="6" r="5"/></svg>Exception</span>
+</div>
+{% for b, chart in backtest_charts %}
+<h3>{{ b.method | capitalize }}, {{ b.confidence | percent(1) }}</h3>
+{{ chart }}
+{% if b.exceptions %}
+<p class="muted">Exceptions: {{ b.exceptions | join(", ") }}</p>
+{% endif %}
+{% endfor %}
+{% else %}
+<p>Not run. See the note at the top.</p>
+{% endif %}
+</section>
+
+<section class="long">
+<h2>Method and assumptions</h2>
+<table class="conventions"><tbody>
+{% for topic, text in r.conventions %}
+<tr><th scope="row">{{ topic }}</th><td>{{ text }}</td></tr>
+{% endfor %}
+</tbody></table>
+</section>
+
+<section>
+<h2>Input files</h2>
+<table class="conventions"><tbody>
+{% for file in inputs %}
+<tr><th scope="row">{{ file.name }}</th><td><code>SHA-256 {{ file.sha256 }}</code></td></tr>
+{% endfor %}
+</tbody></table>
+<p class="muted">portfolio-risk-report {{ version }}. The same input gives the same report.</p>
+</section>
+</main>
+</body>
+</html>
