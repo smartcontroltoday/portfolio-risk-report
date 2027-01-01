@@ -210,7 +210,7 @@ def test_readme_command_works(tmp_path, monkeypatch, capsys):
     block = next(
         block for block in re.findall(r"```bash\n(.*?)```", readme, re.S) if "risk report" in block
     )
-    args = shlex.split(block.split("risk report", 1)[1])
+    args = shlex.split(block.split("risk report", 1)[1].replace("\\\n", " "))
     monkeypatch.chdir(ROOT)
     out = tmp_path / "report.html"
     args[args.index("--out") + 1] = str(out)
