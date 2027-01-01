@@ -1,0 +1,55 @@
+[project]
+name = "portfolio-risk-report"
+version = "0.1.0"
+description = "Portfolio risk report from positions and daily prices: VaR, expected shortfall, stress tests and a VaR backtest"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    "jinja2>=3.1",
+    "numpy>=2.0",
+    "pandas>=3.0",
+    "pyarrow>=22",
+]
+
+[project.scripts]
+risk = "risk.cli:main"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.140",
+    "mypy>=1.18",
+    "pandas-stubs>=3.0",
+    "pytest>=9.0",
+    "ruff>=0.14",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/risk"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4", "RET", "PTH", "DTZ", "S", "RUF", "ANN"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "ANN"]
+
+[tool.ruff.lint.isort]
+known-local-folder = ["helpers"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = ["error"]
